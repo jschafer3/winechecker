@@ -7,5 +7,8 @@
   // No id: Wrangler creates the KV namespace on first deploy (automatic provisioning).
   // PR builds run `wrangler preview`, which needs this block (it can be empty).
   "previews": {},
-  "kv_namespaces": [{ "binding": "STARS" }]
+"kv_namespaces": [
+  { "binding": "STARS", "id": "1518d002070543058673ea7bdcecba2d" }
+]
+
 }
