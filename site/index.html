@@ -153,7 +153,7 @@ let THUMBS = {};
 async function loadThumbs(){ for(let n=0;n<20;n++){ try{ const r=await fetch(`thumbs_${n}.json`); if(!r.ok) break; const d=await r.json(); for(const k in d) if(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d[k])) THUMBS[+k]=d[k]; if(LOTS.length) render(); }catch(e){ break; } } }
 let stars = new Set(store.get("wc-stars-187", []));   // lots starred by anyone
 let shared = new Map();  // lot_id -> [names]
-let db = null;
+let db = null, api = false;
 const me = () => ($("me").value.trim() || "Me");
 $("me").value = store.get("wc-name", "");
 $("me").addEventListener("change", ()=>{ store.set("wc-name", $("me").value.trim()); render(); });
@@ -287,6 +287,15 @@ $("list").addEventListener("error",e=>{ if(e.target.classList&&e.target.classLis
 $("list").addEventListener("click",e=>{
   const b=e.target.closest(".star"); if(!b) return;
   const id=+b.dataset.id;
+  if (api){
+    if (!$("me").value.trim()){ $("sync").textContent="Type your name first, so friends see who starred."; $("me").focus(); return; }
+    const on=!(shared.get(id)||[]).includes(me());
+    const who=(shared.get(id)||[]).filter(n=>n!==me()); if(on) who.push(me());
+    who.length ? shared.set(id,who) : shared.delete(id); applyShared(); render();
+    fetch("/api/stars",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({auction:"187",lot_id:id,name:me(),on})})
+      .then(r=>r.ok?r.json():Promise.reject()).then(setShared).catch(()=>{$("sync").textContent="Star not saved. Try again.";});
+    return;
+  }
   if (db){
     if (!$("me").value.trim()){ $("sync").textContent="Type your name first, so friends see who starred."; $("me").focus(); return; }
     const who=(shared.get(id)||[]).slice(), i=who.indexOf(me());
@@ -312,6 +321,9 @@ $("reset").onclick=()=>{["q","region","producer","vmin","vmax","pmax","size","ki
 setPair("vLot","vBtl",st.view==="lot"); setPair("pOn","pOff",st.prem);
 when(); setInterval(when,60000);
 function applyShared(){ stars = new Set([...shared].filter(([k,v])=>v.length).map(([k])=>k)); }
+function setShared(o){ const m=new Map(); for(const k in o) if(Array.isArray(o[k])&&o[k].length) m.set(+k, o[k].map(String)); shared=m; applyShared(); $("sync").textContent="Stars: shared ✓"; if (LOTS.length) render(); }
+function pollStars(){ return fetch("/api/stars?auction=187",{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject()).then(setShared); }
+if (!(window.claude && claude.use)) pollStars().then(()=>{ api=true; setInterval(()=>pollStars().catch(()=>{}),20000); }).catch(()=>{$("sync").textContent="Stars: this browser only";});
 if (window.claude && claude.use) claude.use("db").then(d=>{
   if (!d){ $("sync").textContent="Stars: this browser only"; return; }
   db=d; $("sync").textContent="Stars: connecting…";

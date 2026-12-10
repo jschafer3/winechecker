@@ -1,0 +1,6 @@
+# Cloudflare Pages config for WineChecker.
+# Dashboard deploy (Git): build command none, output directory "site".
+# The STARS KV binding is set in the dashboard (Settings > Bindings).
+name = "winechecker"
+pages_build_output_dir = "site"
+compatibility_date = "2026-12-01"
