@@ -24,7 +24,8 @@ import sys
 from datetime import date
 
 PREMIUM = 0.225
-BAND_PCT = 10.0  # +/- band for "at market"
+BAND_PCT = 10.0
+BIDS_DATE = ""  # date of the bids file used
 
 # Madison bid increment table (auction 187 data, priceLevel): from this amount, the step is ...
 BID_STEPS = sorted({
@@ -93,6 +94,7 @@ def value_row(lot, m750, source, conf, url, kind=""):
                                "producer", "wine", "region", "qty_text", "parts", "bottles",
                                "bottle_ml", "eq750", "packing", "score", "est_low", "est_high",
                                "current", "status", "mixed", "needs_check")}
+    row["bids_date"] = BIDS_DATE
     row.update({"hammer": hammer, "price_750": m750, "price_source": source,
                 "price_conf": conf, "price_url": url, "price_kind": kind})
     if hammer is None:
@@ -131,13 +133,25 @@ def main(aid):
         by_lot.setdefault(int(p["lot_id"]), []).append(p)
     overrides = load_overrides(os.path.join(d, "overrides.csv"))
 
+    # Latest bids: data/<id>/bids/bids_<date>.json = {"date": "...", "bids": {lot_id: hkd or null}}.
+    # lots.json keeps the original catalogue data; the newest bids file only sets "current".
+    import glob
+    bid_files = sorted(glob.glob(os.path.join(d, "bids", "bids_*.json")))
+    bids = load_json(bid_files[-1], {}) if bid_files else {}
+    bid_date = bids.get("date", "")
+
+    global BIDS_DATE
+    BIDS_DATE = bid_date
     rows = []
     for lot in lots["lots"]:
+        b = (bids.get("bids") or {}).get(str(lot["lot_id"]))
+        if b:
+            lot = dict(lot, current=b)
         m, src, conf, url, kind = pick_price(lot, by_lot, overrides)
         rows.append(value_row(lot, m, src, conf, url, kind))
 
     out = {"auction_id": lots["auction_id"], "premium_pct": PREMIUM * 100, "band_pct": BAND_PCT,
-           "built": date.today().isoformat(), "lots": rows}
+           "built": date.today().isoformat(), "bids_date": bid_date, "lots": rows}
     os.makedirs("site", exist_ok=True)
     with open("site/view.json", "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
