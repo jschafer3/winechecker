@@ -147,6 +147,8 @@ const store = {
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 };
 let LOTS = [];
+let THUMBS = {};
+async function loadThumbs(){ for(let n=0;n<20;n++){ try{ const r=await fetch(`thumbs_${n}.json`); if(!r.ok) break; const d=await r.json(); for(const k in d) if(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d[k])) THUMBS[+k]=d[k]; if(LOTS.length) render(); }catch(e){ break; } } }
 let stars = new Set(store.get("wc-stars-187", []));   // lots starred by anyone
 let shared = new Map();  // lot_id -> [names]
 let db = null;
@@ -252,7 +254,7 @@ function render(){
       const per = (st.view==="btl" && !(l.bottles && l.parts.length===1)) ? "per 750 ml eq." : pre;
       return `<div class="row">
         <div class="lotno">${l.lot_no}</div>
-        <div class="tcell"><a class="thl" href="${l.url}" target="_blank" rel="noopener" tabindex="-1"><img class="th" src="thumbs/${l.lot_id}.jpg" loading="lazy" alt="" width="45" height="60"></a><div class="tx"><div class="ttl"><a href="${l.url}" target="_blank" rel="noopener">${esc(l.title)}</a></div>
+        <div class="tcell"><a class="thl" href="${l.url}" target="_blank" rel="noopener" tabindex="-1"><img class="th" ${THUMBS[l.lot_id]?`src="${THUMBS[l.lot_id]}"`:""} alt="" width="45" height="60"></a><div class="tx"><div class="ttl"><a href="${l.url}" target="_blank" rel="noopener">${esc(l.title)}</a></div>
           <div class="meta"><span>${esc(l.qty_text.replace(/\s*\(.*\)/,""))}</span>${l.region?`<span>${esc(l.region)}</span>`:""}${tags}</div></div></div>
         <div class="money">${fmt(price(l,"low"))}<small>${l.current?"current bid":"low est."} · ${per}</small></div>
         <div class="money">${valueCell(l)}</div>
@@ -273,7 +275,7 @@ function valueCell(l){
   const save = (l.gap>=0?"save ":"pay ")+fmt(Math.abs(st.view==="lot"? l.gap : l.gap/(u||1))).replace("HKD ","");
   return `${fmt(v)} <span class="badge b-${l.band}">${BAND_TXT[l.band]} ${pct}</span>
     <small>${save} · walk away ${fmt(l.walk_away)}</small>
-    <small class="src">${l.price_url?`<a href="${esc(l.price_url)}" target="_blank" rel="noopener" style="color:inherit">`:""}${SRC_TXT[l.price_source]||esc(l.price_source)}${l.price_kind==="offer"?" HK shop price":l.price_kind==="avg"?" average":""}${l.price_url?"</a>":""}${l.price_conf&&l.price_conf!=="manual"?" · "+l.price_conf:""}</small>`;
+    <small class="src">${l.price_url?`<a href="${esc(l.price_url)}" target="_blank" rel="noopener" style="color:inherit">`:""}${SRC_TXT[l.price_source]||esc(l.price_source)}${l.price_kind==="offer"?" HK shop price":l.price_kind==="avg"?" average":l.price_kind==="median"?" HK median":""}${l.price_url?"</a>":""}${l.price_conf&&l.price_conf!=="manual"?" · "+l.price_conf:""}</small>`;
 }
 function starClass(id){ const w=shared.get(id); return (w && w.length && !w.includes(me())) ? " other" : ""; }
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
@@ -317,7 +319,7 @@ if (window.claude && claude.use) claude.use("db").then(d=>{
     shared=m; applyShared(); $("sync").textContent="Stars: shared ✓"; if (LOTS.length) render();
   }, ()=>{clearTimeout(t); $("sync").textContent="Stars: could not load shared stars";});
 }).catch(()=>{});
-fetch("view.json").then(r=>r.json()).then(d=>{LOTS=d.lots; buildChips(); render();})
+fetch("view.json").then(r=>r.json()).then(d=>{LOTS=d.lots; buildChips(); render(); loadThumbs();})
   .catch(()=>{$("count").textContent="Could not load view.json. Run pipeline/value.py, then open this page through a web server, not as a file.";});
 })();
 </script>
