@@ -41,3 +41,15 @@ Price order per lot: `data/187/overrides.csv` (your own price) > `data/187/price
 To set your own price, add a line to `overrides.csv`: `lot_id,price_750_hkd,note` (price per 750 ml in HKD).
 
 Badges: Under / At market / Over by more than 10% after the 22.5% premium. Walk-away bid = market value ÷ 1.225, rounded down to a valid Madison bid step.
+
+## Launch (hosted)
+
+Open https://claude.ai/artifact/HRvPcmhkLkri6476wVSnGG (private artifact; owner shares it with friends from Share).
+Stars are shared through the artifact database (`stars/<lot_id>` = `{lot_id, by:[names], at}`). To update data: run `pipeline/value.py`, then republish `site/index.html` + `site/view.json`.
+
+## Hosting on Cloudflare Pages
+
+- Connect this repo in Cloudflare: Workers & Pages > Create > Pages > Connect to Git.
+- Production branch `main`. Framework preset: None. Build command: empty. Build output directory: `site`.
+- `functions/api/stars.js` runs as `/api/stars` (shared stars). Bind a KV namespace as `STARS` (Settings > Bindings), then redeploy.
+- Every push to `main` deploys. Optional password: Cloudflare Zero Trust > Access > add an application for the pages.dev host, allow your friends' emails.

@@ -1,5 +1,6 @@
 <meta charset="utf-8">
 <title>WineChecker 187</title>
+<meta name="claude:search" content="A private browser for wine auction lots. Filter lots by colour, region, producer, vintage and price, see the price per bottle with buyer's premium, and compare it to a market price. Friends star lots, and the stars are shared. Like a wine price checker or auction catalogue.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -48,7 +49,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 main{max-width:1180px;margin:0 auto;padding-block:14px 60px;display:flex;flex-direction:column;gap:10px}
 .bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;color:var(--muted);font-size:.85rem}
 .list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
-.row{display:grid;grid-template-columns:52px minmax(0,1fr) 140px 170px 40px;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:52px minmax(0,1fr) 170px 230px 64px;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
 .row.head{font-family:var(--f-mono);font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--bg);padding-block:8px}
 .lotno{font-family:var(--f-mono);color:var(--muted);font-size:.85rem}
@@ -58,6 +59,8 @@ main{max-width:1180px;margin:0 auto;padding-block:14px 60px;display:flex;flex-di
 .tag{font-family:var(--f-mono);font-size:.7rem;padding:1px 6px;border-radius:4px;background:var(--bg);border:1px solid var(--line)}
 .tag.chk{border-color:var(--mixed);color:var(--mixed)}
 .money{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--f-mono);font-size:.88rem;line-height:1.35}
+.money .big{font-size:1rem;font-weight:600;white-space:nowrap}.money .u{font-size:.72rem;font-weight:400;color:var(--muted);margin-left:2px}
+.lbl{display:none!important}
 .money small{display:block;color:var(--muted);font-size:.72rem;font-family:var(--f-body)}
 .badge{display:inline-block;font-family:var(--f-mono);font-size:.72rem;padding:2px 7px;border-radius:4px;font-weight:500}
 .b-under{background:var(--good-soft);color:var(--good)} .b-at{background:var(--warn-soft);color:var(--warn)} .b-over{background:var(--bad-soft);color:var(--bad)}
@@ -65,17 +68,20 @@ main{max-width:1180px;margin:0 auto;padding-block:14px 60px;display:flex;flex-di
 .src{font-size:.7rem;color:var(--muted)}
 .star{font-size:1.25rem;background:none;border:0;cursor:pointer;color:var(--line);line-height:1;padding:4px}
 .star[aria-pressed="true"]{color:var(--accent)}
+.star.other{color:var(--warn)}
+.tcell{display:flex;gap:10px;align-items:flex-start}.tx{min-width:0;flex:1}.th{width:45px;height:60px;object-fit:cover;border-radius:4px;background:var(--line);display:block;flex:none}
+.who{display:block;font-size:.7rem;color:var(--muted);font-family:var(--f-body);text-align:center;max-width:7em}
 .empty{padding:40px 16px;text-align:center;color:var(--muted)}
 .note{font-size:.8rem;color:var(--muted)}
 @media (max-width:760px){
   header{position:static}
   #q{width:100%} .filters label{flex:1 1 40%;min-width:0} .filters label.wide{flex:1 1 100%} .filters select,.filters input{width:100%;max-width:none}
-  .row{grid-template-columns:40px minmax(0,1fr) 36px;grid-template-areas:"n t s" "n m m"}
-  .row .lotno{grid-area:n;align-self:start} .row .tcell{grid-area:t} .row .star{grid-area:s;align-self:start}
+  .row{grid-template-columns:40px minmax(0,1fr) 56px;grid-template-areas:"n t s" "n m m"}
+  .row .lotno{grid-area:n;align-self:start} .row .tcell{grid-area:t} .row .sc{grid-area:s;align-self:start}
   .row .money{grid-area:m;text-align:left;display:flex;gap:16px}
-  .row .money+.money{display:none}
+  .row .money{flex-direction:column;gap:2px} .row{grid-template-areas:"n t s" "n m s" "n v s"} .row .money+.money{grid-area:v}
   .row .mm{grid-area:m;display:flex;gap:18px}
-  .row.head{display:none}
+  .row.head{display:none} .lbl{display:block!important;font-weight:600;color:var(--fg)!important}
 }
 @media (prefers-reduced-motion:no-preference){.row{transition:background .15s}.row:hover{background:var(--bg)}}
 </style>
@@ -122,11 +128,13 @@ main{max-width:1180px;margin:0 auto;padding-block:14px 60px;display:flex;flex-di
         <button type="button" id="pOn" aria-pressed="true">+22.5% premium</button>
         <button type="button" id="pOff" aria-pressed="false">Hammer only</button>
       </div>
-      <button type="button" class="btn" id="starsOnly" aria-pressed="false">★ My stars only</button>
+      <button type="button" class="btn" id="starsOnly" aria-pressed="false">★ Starred only</button>
+      <label style="display:flex;gap:6px;align-items:center">Your name <input id="me" maxlength="20" placeholder="e.g. Jared" style="width:8em;font-size:16px"></label>
+      <span id="sync" style="color:var(--muted);font-size:.85rem"></span>
     </div>
   </div>
   <div class="list" id="list"></div>
-  <p class="note">Prices are the Madison estimate range. "Per bottle" for mixed sizes means per 750 ml equivalent. Market value = market price per 750 ml × bottles. Badge: under / at / over market by more than 10% after the 22.5% premium. Walk-away = highest hammer bid that still costs no more than market value. "No market price yet" lots show the Madison estimate only. Stars stay in this browser only for now; shared stars come in phase 5.</p>
+  <p class="note">Prices are the Madison estimate range. "Per bottle" for mixed sizes means per 750 ml equivalent. Market value = market price per 750 ml × bottles. Badge: under / at / over market by more than 10% after the 22.5% premium. Walk-away = highest hammer bid that still costs no more than market value. "No market price yet" lots show the Madison estimate only. Market price = Vivino median shop price in Hong Kong for that vintage (retail, so it is usually above auction prices). Compare the gap % between lots. Photos from Madison. Stars are shared: all friends see each star and who set it. Type your name first.</p>
 </main>
 
 <script>
@@ -141,7 +149,14 @@ const store = {
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 };
 let LOTS = [];
-let stars = new Set(store.get("wc-stars-187", []));
+let THUMBS = {};
+async function loadThumbs(){ for(let n=0;n<20;n++){ try{ const r=await fetch(`thumbs_${n}.json`); if(!r.ok) break; const d=await r.json(); for(const k in d) if(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d[k])) THUMBS[+k]=d[k]; if(LOTS.length) render(); }catch(e){ break; } } }
+let stars = new Set(store.get("wc-stars-187", []));   // lots starred by anyone
+let shared = new Map();  // lot_id -> [names]
+let db = null, api = false;
+const me = () => ($("me").value.trim() || "Me");
+$("me").value = store.get("wc-name", "");
+$("me").addEventListener("change", ()=>{ store.set("wc-name", $("me").value.trim()); render(); });
 const st = Object.assign({colours:["Red"], view:"btl", prem:true, starsOnly:false}, store.get("wc-view-187", {}));
 
 function when(){
@@ -235,40 +250,62 @@ function render(){
   const pre = st.prem ? "incl. 22.5%" : "hammer";
   const list=$("list");
   if (!rows.length){ list.innerHTML=`<div class="empty">No lots match these filters. Try "Clear filters".</div>`; return; }
-  list.innerHTML = `<div class="row head"><div>Lot</div><div>Wine</div><div class="money">Low est. · ${unit}</div><div class="money">Market value · ${unit}</div><div></div></div>` +
+  list.innerHTML = `<div class="row head"><div>Lot</div><div>Wine</div><div class="money">You pay (estimate)</div><div class="money">Shop price (Vivino)</div><div></div></div>` +
     rows.map(l=>{
       const tags=[l.packing && `<span class="tag">${esc(l.packing)}</span>`, l.score && `<span class="tag">${esc(l.score)}</span>`, l.needs_check && `<span class="tag chk">mixed lot</span>`].filter(Boolean).join("");
       const per = (st.view==="btl" && !(l.bottles && l.parts.length===1)) ? "per 750 ml eq." : pre;
       return `<div class="row">
         <div class="lotno">${l.lot_no}</div>
-        <div class="tcell"><div class="ttl"><a href="${l.url}" target="_blank" rel="noopener">${esc(l.title)}</a></div>
-          <div class="meta"><span>${esc(l.qty_text.replace(/\s*\(.*\)/,""))}</span>${l.region?`<span>${esc(l.region)}</span>`:""}${tags}</div></div>
-        <div class="money">${fmt(price(l,"low"))}<small>${l.current?"current bid":"low est."} · ${per}</small></div>
-        <div class="money">${valueCell(l)}</div>
-        <button class="star" type="button" aria-label="Star lot ${l.lot_no}" aria-pressed="${stars.has(l.lot_id)}" data-id="${l.lot_id}">★</button>
+        <div class="tcell"><a class="thl" href="${l.url}" target="_blank" rel="noopener" tabindex="-1"><img class="th" ${THUMBS[l.lot_id]?`src="${THUMBS[l.lot_id]}"`:""} alt="" width="45" height="60"></a><div class="tx"><div class="ttl"><a href="${l.url}" target="_blank" rel="noopener">${esc(l.title)}</a></div>
+          <div class="meta"><span>${esc(l.qty_text.replace(/\s*\(.*\)/,""))}</span>${l.region?`<span>${esc(l.region)}</span>`:""}${tags}</div></div></div>
+        <div class="money"><small class="lbl">You pay (estimate)</small><span class="big">${fmt(price(l,"low"))}<span class="u">${unitTxt(l)}</span></span><small>${l.current?"current bid":"Madison low est."}${st.prem?" + 22.5% fee":""}</small>${st.view==="lot"?"":`<small>lot: ${fmt((l.current||l.est_low)*(st.prem?1+PREMIUM:1))}</small>`}</div>
+        <div class="money"><small class="lbl">Shop price (Vivino)</small>${valueCell(l)}</div>
+        <div class="sc"><button class="star${starClass(l.lot_id)}" type="button" aria-label="Star lot ${l.lot_no}" aria-pressed="${stars.has(l.lot_id)}" data-id="${l.lot_id}">★</button>${shared.get(l.lot_id)?.length?`<span class="who">${esc(shared.get(l.lot_id).join(", "))}</span>`:""}</div>
       </div>`;
     }).join("");
 }
 const BAND_TXT={under:"Under",at:"At market",over:"Over"};
 const SRC_TXT={vivino:"Vivino",wineapi:"wineapi.io",manual:"your price","madison-past":"past Madison sale"};
+function unitTxt(l){ if (st.view==="lot") return "/lot"; return (l.bottles && l.parts.length===1) ? "/btl" : "/750ml"; }
 function valueCell(l){
   if (!l.value){
-    const hi=fmt(price(l,"high"));
-    return `<span class="badge b-${l.band||'none'}">${l.band==="house"?"No market price yet":"No price"}</span><small>high est. ${hi}</small>`;
+    return `<span class="badge b-${l.band||'none'}">No shop price found</span><small>Madison high est. ${fmt(price(l,"high"))}${unitTxt(l)}</small>`;
   }
   const u=units(l);
   const v = st.view==="lot" ? l.value : (u? l.value/u : null);
-  const pct = (l.gap_pct>0?"+":"")+l.gap_pct.toFixed(0)+"%";
-  const save = (l.gap>=0?"save ":"pay ")+fmt(Math.abs(st.view==="lot"? l.gap : l.gap/(u||1))).replace("HKD ","");
-  return `${fmt(v)} <span class="badge b-${l.band}">${BAND_TXT[l.band]} ${pct}</span>
-    <small>${save} · walk away ${fmt(l.walk_away)}</small>
-    <small class="src">${l.price_url?`<a href="${esc(l.price_url)}" target="_blank" rel="noopener" style="color:inherit">`:""}${SRC_TXT[l.price_source]||esc(l.price_source)}${l.price_kind==="offer"?" HK shop price":l.price_kind==="avg"?" average":""}${l.price_url?"</a>":""}${l.price_conf&&l.price_conf!=="manual"?" · "+l.price_conf:""}</small>`;
+  const p = Math.abs(l.gap_pct).toFixed(0);
+  const badge = l.band==="under" ? `${p}% below shop` : l.band==="over" ? `${p}% above shop` : "About shop price";
+  const src = `${l.price_url?`<a href="${esc(l.price_url)}" target="_blank" rel="noopener" style="color:inherit">`:""}${SRC_TXT[l.price_source]||esc(l.price_source)}${l.price_kind==="median"?" HK median":l.price_kind==="offer"?" HK shop":l.price_kind==="avg"?" average":""}${l.price_url?"</a>":""}`;
+  return `<span class="big">${fmt(v)}<span class="u">${unitTxt(l)}</span></span>
+    <small>${src} · <span class="badge b-${l.band}">${badge}</span></small>
+    <small>Max bid to stay at shop price: ${fmt(l.walk_away)} for the lot</small>`;
 }
+function starClass(id){ const w=shared.get(id); return (w && w.length && !w.includes(me())) ? " other" : ""; }
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 
+$("list").addEventListener("error",e=>{ if(e.target.classList&&e.target.classList.contains("th")) e.target.style.visibility="hidden"; },true);
 $("list").addEventListener("click",e=>{
   const b=e.target.closest(".star"); if(!b) return;
-  const id=+b.dataset.id; stars.has(id)?stars.delete(id):stars.add(id);
+  const id=+b.dataset.id;
+  if (api){
+    if (!$("me").value.trim()){ $("sync").textContent="Type your name first, so friends see who starred."; $("me").focus(); return; }
+    const on=!(shared.get(id)||[]).includes(me());
+    const who=(shared.get(id)||[]).filter(n=>n!==me()); if(on) who.push(me());
+    who.length ? shared.set(id,who) : shared.delete(id); applyShared(); render();
+    fetch("/api/stars",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({auction:"187",lot_id:id,name:me(),on})})
+      .then(r=>r.ok?r.json():Promise.reject()).then(setShared).catch(()=>{$("sync").textContent="Star not saved. Try again.";});
+    return;
+  }
+  if (db){
+    if (!$("me").value.trim()){ $("sync").textContent="Type your name first, so friends see who starred."; $("me").focus(); return; }
+    const who=(shared.get(id)||[]).slice(), i=who.indexOf(me());
+    i>=0 ? who.splice(i,1) : who.push(me());
+    const ref=db.collection("stars").doc(String(id));
+    (who.length ? ref.set({lot_id:id, by:who, at:Date.now()}) : ref.delete())
+      .catch(()=>{$("sync").textContent="Star not saved. Ask the page owner for edit access.";});
+    shared.set(id, who); applyShared(); render(); return;
+  }
+  stars.has(id)?stars.delete(id):stars.add(id);
   store.set("wc-stars-187",[...stars]); b.setAttribute("aria-pressed",stars.has(id));
   $("count").textContent=$("count").textContent.replace(/\d+ starred/, stars.size+" starred");
 });
@@ -283,7 +320,21 @@ $("reset").onclick=()=>{["q","region","producer","vmin","vmax","pmax","size","ki
 
 setPair("vLot","vBtl",st.view==="lot"); setPair("pOn","pOff",st.prem);
 when(); setInterval(when,60000);
-fetch("view.json").then(r=>r.json()).then(d=>{LOTS=d.lots; buildChips(); render();})
+function applyShared(){ stars = new Set([...shared].filter(([k,v])=>v.length).map(([k])=>k)); }
+function setShared(o){ const m=new Map(); for(const k in o) if(Array.isArray(o[k])&&o[k].length) m.set(+k, o[k].map(String)); shared=m; applyShared(); $("sync").textContent="Stars: shared ✓"; if (LOTS.length) render(); }
+function pollStars(){ return fetch("/api/stars?auction=187",{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject()).then(setShared); }
+if (!(window.claude && claude.use)) pollStars().then(()=>{ api=true; setInterval(()=>pollStars().catch(()=>{}),20000); }).catch(()=>{$("sync").textContent="Stars: this browser only";});
+if (window.claude && claude.use) claude.use("db").then(d=>{
+  if (!d){ $("sync").textContent="Stars: this browser only"; return; }
+  db=d; $("sync").textContent="Stars: connecting…";
+  const t=setTimeout(()=>{$("sync").textContent="Stars: slow connection";},10000);
+  db.collection("stars").onSnapshot(snap=>{
+    clearTimeout(t);
+    const m=new Map(); snap.docs.forEach(x=>{const v=x.data(); if(Array.isArray(v.by)) m.set(+v.lot_id, v.by.map(String));});
+    shared=m; applyShared(); $("sync").textContent="Stars: shared ✓"; if (LOTS.length) render();
+  }, ()=>{clearTimeout(t); $("sync").textContent="Stars: could not load shared stars";});
+}).catch(()=>{});
+fetch("view.json").then(r=>r.json()).then(d=>{LOTS=d.lots; buildChips(); render(); loadThumbs();})
   .catch(()=>{$("count").textContent="Could not load view.json. Run pipeline/value.py, then open this page through a web server, not as a file.";});
 })();
 </script>
