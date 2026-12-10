@@ -49,7 +49,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 main{max-width:1180px;margin:0 auto;padding-block:14px 60px;display:flex;flex-direction:column;gap:10px}
 .bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;color:var(--muted);font-size:.85rem}
 .list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
-.row{display:grid;grid-template-columns:52px minmax(0,1fr) 140px 170px 64px;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:52px minmax(0,1fr) 170px 230px 64px;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
 .row.head{font-family:var(--f-mono);font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--bg);padding-block:8px}
 .lotno{font-family:var(--f-mono);color:var(--muted);font-size:.85rem}
@@ -59,6 +59,8 @@ main{max-width:1180px;margin:0 auto;padding-block:14px 60px;display:flex;flex-di
 .tag{font-family:var(--f-mono);font-size:.7rem;padding:1px 6px;border-radius:4px;background:var(--bg);border:1px solid var(--line)}
 .tag.chk{border-color:var(--mixed);color:var(--mixed)}
 .money{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--f-mono);font-size:.88rem;line-height:1.35}
+.money .big{font-size:1rem;font-weight:600;white-space:nowrap}.money .u{font-size:.72rem;font-weight:400;color:var(--muted);margin-left:2px}
+.lbl{display:none!important}
 .money small{display:block;color:var(--muted);font-size:.72rem;font-family:var(--f-body)}
 .badge{display:inline-block;font-family:var(--f-mono);font-size:.72rem;padding:2px 7px;border-radius:4px;font-weight:500}
 .b-under{background:var(--good-soft);color:var(--good)} .b-at{background:var(--warn-soft);color:var(--warn)} .b-over{background:var(--bad-soft);color:var(--bad)}
@@ -77,9 +79,9 @@ main{max-width:1180px;margin:0 auto;padding-block:14px 60px;display:flex;flex-di
   .row{grid-template-columns:40px minmax(0,1fr) 56px;grid-template-areas:"n t s" "n m m"}
   .row .lotno{grid-area:n;align-self:start} .row .tcell{grid-area:t} .row .sc{grid-area:s;align-self:start}
   .row .money{grid-area:m;text-align:left;display:flex;gap:16px}
-  .row .money+.money{display:none}
+  .row .money{flex-direction:column;gap:2px} .row{grid-template-areas:"n t s" "n m s" "n v s"} .row .money+.money{grid-area:v}
   .row .mm{grid-area:m;display:flex;gap:18px}
-  .row.head{display:none}
+  .row.head{display:none} .lbl{display:block!important;font-weight:600;color:var(--fg)!important}
 }
 @media (prefers-reduced-motion:no-preference){.row{transition:background .15s}.row:hover{background:var(--bg)}}
 </style>
@@ -248,7 +250,7 @@ function render(){
   const pre = st.prem ? "incl. 22.5%" : "hammer";
   const list=$("list");
   if (!rows.length){ list.innerHTML=`<div class="empty">No lots match these filters. Try "Clear filters".</div>`; return; }
-  list.innerHTML = `<div class="row head"><div>Lot</div><div>Wine</div><div class="money">Low est. · ${unit}</div><div class="money">Market value · ${unit}</div><div></div></div>` +
+  list.innerHTML = `<div class="row head"><div>Lot</div><div>Wine</div><div class="money">You pay (estimate)</div><div class="money">Shop price (Vivino)</div><div></div></div>` +
     rows.map(l=>{
       const tags=[l.packing && `<span class="tag">${esc(l.packing)}</span>`, l.score && `<span class="tag">${esc(l.score)}</span>`, l.needs_check && `<span class="tag chk">mixed lot</span>`].filter(Boolean).join("");
       const per = (st.view==="btl" && !(l.bottles && l.parts.length===1)) ? "per 750 ml eq." : pre;
@@ -256,26 +258,27 @@ function render(){
         <div class="lotno">${l.lot_no}</div>
         <div class="tcell"><a class="thl" href="${l.url}" target="_blank" rel="noopener" tabindex="-1"><img class="th" ${THUMBS[l.lot_id]?`src="${THUMBS[l.lot_id]}"`:""} alt="" width="45" height="60"></a><div class="tx"><div class="ttl"><a href="${l.url}" target="_blank" rel="noopener">${esc(l.title)}</a></div>
           <div class="meta"><span>${esc(l.qty_text.replace(/\s*\(.*\)/,""))}</span>${l.region?`<span>${esc(l.region)}</span>`:""}${tags}</div></div></div>
-        <div class="money">${fmt(price(l,"low"))}<small>${l.current?"current bid":"low est."} · ${per}</small></div>
-        <div class="money">${valueCell(l)}</div>
+        <div class="money"><small class="lbl">You pay (estimate)</small><span class="big">${fmt(price(l,"low"))}<span class="u">${unitTxt(l)}</span></span><small>${l.current?"current bid":"Madison low est."}${st.prem?" + 22.5% fee":""}</small>${st.view==="lot"?"":`<small>lot: ${fmt((l.current||l.est_low)*(st.prem?1+PREMIUM:1))}</small>`}</div>
+        <div class="money"><small class="lbl">Shop price (Vivino)</small>${valueCell(l)}</div>
         <div class="sc"><button class="star${starClass(l.lot_id)}" type="button" aria-label="Star lot ${l.lot_no}" aria-pressed="${stars.has(l.lot_id)}" data-id="${l.lot_id}">★</button>${shared.get(l.lot_id)?.length?`<span class="who">${esc(shared.get(l.lot_id).join(", "))}</span>`:""}</div>
       </div>`;
     }).join("");
 }
 const BAND_TXT={under:"Under",at:"At market",over:"Over"};
 const SRC_TXT={vivino:"Vivino",wineapi:"wineapi.io",manual:"your price","madison-past":"past Madison sale"};
+function unitTxt(l){ if (st.view==="lot") return "/lot"; return (l.bottles && l.parts.length===1) ? "/btl" : "/750ml"; }
 function valueCell(l){
   if (!l.value){
-    const hi=fmt(price(l,"high"));
-    return `<span class="badge b-${l.band||'none'}">${l.band==="house"?"No market price yet":"No price"}</span><small>high est. ${hi}</small>`;
+    return `<span class="badge b-${l.band||'none'}">No shop price found</span><small>Madison high est. ${fmt(price(l,"high"))}${unitTxt(l)}</small>`;
   }
   const u=units(l);
   const v = st.view==="lot" ? l.value : (u? l.value/u : null);
-  const pct = (l.gap_pct>0?"+":"")+l.gap_pct.toFixed(0)+"%";
-  const save = (l.gap>=0?"save ":"pay ")+fmt(Math.abs(st.view==="lot"? l.gap : l.gap/(u||1))).replace("HKD ","");
-  return `${fmt(v)} <span class="badge b-${l.band}">${BAND_TXT[l.band]} ${pct}</span>
-    <small>${save} · walk away ${fmt(l.walk_away)}</small>
-    <small class="src">${l.price_url?`<a href="${esc(l.price_url)}" target="_blank" rel="noopener" style="color:inherit">`:""}${SRC_TXT[l.price_source]||esc(l.price_source)}${l.price_kind==="offer"?" HK shop price":l.price_kind==="avg"?" average":l.price_kind==="median"?" HK median":""}${l.price_url?"</a>":""}${l.price_conf&&l.price_conf!=="manual"?" · "+l.price_conf:""}</small>`;
+  const p = Math.abs(l.gap_pct).toFixed(0);
+  const badge = l.band==="under" ? `${p}% below shop` : l.band==="over" ? `${p}% above shop` : "About shop price";
+  const src = `${l.price_url?`<a href="${esc(l.price_url)}" target="_blank" rel="noopener" style="color:inherit">`:""}${SRC_TXT[l.price_source]||esc(l.price_source)}${l.price_kind==="median"?" HK median":l.price_kind==="offer"?" HK shop":l.price_kind==="avg"?" average":""}${l.price_url?"</a>":""}`;
+  return `<span class="big">${fmt(v)}<span class="u">${unitTxt(l)}</span></span>
+    <small>${src} · <span class="badge b-${l.band}">${badge}</span></small>
+    <small>Max bid to stay at shop price: ${fmt(l.walk_away)} for the lot</small>`;
 }
 function starClass(id){ const w=shared.get(id); return (w && w.length && !w.includes(me())) ? " other" : ""; }
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
