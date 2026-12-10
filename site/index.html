@@ -1,5 +1,6 @@
 <meta charset="utf-8">
 <title>WineChecker 187</title>
+<meta name="claude:search" content="A private browser for wine auction lots. Filter lots by colour, region, producer, vintage and price, see the price per bottle with buyer's premium, and compare it to a market price. Friends star lots, and the stars are shared. Like a wine price checker or auction catalogue.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -48,7 +49,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 main{max-width:1180px;margin:0 auto;padding-block:14px 60px;display:flex;flex-direction:column;gap:10px}
 .bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;color:var(--muted);font-size:.85rem}
 .list{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;background:var(--surface);overflow:hidden}
-.row{display:grid;grid-template-columns:52px minmax(0,1fr) 140px 170px 40px;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:52px minmax(0,1fr) 140px 170px 64px;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
 .row.head{font-family:var(--f-mono);font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--bg);padding-block:8px}
 .lotno{font-family:var(--f-mono);color:var(--muted);font-size:.85rem}
@@ -65,13 +66,15 @@ main{max-width:1180px;margin:0 auto;padding-block:14px 60px;display:flex;flex-di
 .src{font-size:.7rem;color:var(--muted)}
 .star{font-size:1.25rem;background:none;border:0;cursor:pointer;color:var(--line);line-height:1;padding:4px}
 .star[aria-pressed="true"]{color:var(--accent)}
+.star.other{color:var(--warn)}
+.who{display:block;font-size:.7rem;color:var(--muted);font-family:var(--f-body);text-align:center;max-width:7em}
 .empty{padding:40px 16px;text-align:center;color:var(--muted)}
 .note{font-size:.8rem;color:var(--muted)}
 @media (max-width:760px){
   header{position:static}
   #q{width:100%} .filters label{flex:1 1 40%;min-width:0} .filters label.wide{flex:1 1 100%} .filters select,.filters input{width:100%;max-width:none}
-  .row{grid-template-columns:40px minmax(0,1fr) 36px;grid-template-areas:"n t s" "n m m"}
-  .row .lotno{grid-area:n;align-self:start} .row .tcell{grid-area:t} .row .star{grid-area:s;align-self:start}
+  .row{grid-template-columns:40px minmax(0,1fr) 56px;grid-template-areas:"n t s" "n m m"}
+  .row .lotno{grid-area:n;align-self:start} .row .tcell{grid-area:t} .row .sc{grid-area:s;align-self:start}
   .row .money{grid-area:m;text-align:left;display:flex;gap:16px}
   .row .money+.money{display:none}
   .row .mm{grid-area:m;display:flex;gap:18px}
@@ -122,11 +125,13 @@ main{max-width:1180px;margin:0 auto;padding-block:14px 60px;display:flex;flex-di
         <button type="button" id="pOn" aria-pressed="true">+22.5% premium</button>
         <button type="button" id="pOff" aria-pressed="false">Hammer only</button>
       </div>
-      <button type="button" class="btn" id="starsOnly" aria-pressed="false">★ My stars only</button>
+      <button type="button" class="btn" id="starsOnly" aria-pressed="false">★ Starred only</button>
+      <label style="display:flex;gap:6px;align-items:center">Your name <input id="me" maxlength="20" placeholder="e.g. Jared" style="width:8em;font-size:16px"></label>
+      <span id="sync" style="color:var(--muted);font-size:.85rem"></span>
     </div>
   </div>
   <div class="list" id="list"></div>
-  <p class="note">Prices are the Madison estimate range. "Per bottle" for mixed sizes means per 750 ml equivalent. Market value = market price per 750 ml × bottles. Badge: under / at / over market by more than 10% after the 22.5% premium. Walk-away = highest hammer bid that still costs no more than market value. "No market price yet" lots show the Madison estimate only. Stars stay in this browser only for now; shared stars come in phase 5.</p>
+  <p class="note">Prices are the Madison estimate range. "Per bottle" for mixed sizes means per 750 ml equivalent. Market value = market price per 750 ml × bottles. Badge: under / at / over market by more than 10% after the 22.5% premium. Walk-away = highest hammer bid that still costs no more than market value. "No market price yet" lots show the Madison estimate only. Stars are shared: all friends see each star and who set it. Type your name first.</p>
 </main>
 
 <script>
@@ -141,7 +146,12 @@ const store = {
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 };
 let LOTS = [];
-let stars = new Set(store.get("wc-stars-187", []));
+let stars = new Set(store.get("wc-stars-187", []));   // lots starred by anyone
+let shared = new Map();  // lot_id -> [names]
+let db = null;
+const me = () => ($("me").value.trim() || "Me");
+$("me").value = store.get("wc-name", "");
+$("me").addEventListener("change", ()=>{ store.set("wc-name", $("me").value.trim()); render(); });
 const st = Object.assign({colours:["Red"], view:"btl", prem:true, starsOnly:false}, store.get("wc-view-187", {}));
 
 function when(){
@@ -245,7 +255,7 @@ function render(){
           <div class="meta"><span>${esc(l.qty_text.replace(/\s*\(.*\)/,""))}</span>${l.region?`<span>${esc(l.region)}</span>`:""}${tags}</div></div>
         <div class="money">${fmt(price(l,"low"))}<small>${l.current?"current bid":"low est."} · ${per}</small></div>
         <div class="money">${valueCell(l)}</div>
-        <button class="star" type="button" aria-label="Star lot ${l.lot_no}" aria-pressed="${stars.has(l.lot_id)}" data-id="${l.lot_id}">★</button>
+        <div class="sc"><button class="star${starClass(l.lot_id)}" type="button" aria-label="Star lot ${l.lot_no}" aria-pressed="${stars.has(l.lot_id)}" data-id="${l.lot_id}">★</button>${shared.get(l.lot_id)?.length?`<span class="who">${esc(shared.get(l.lot_id).join(", "))}</span>`:""}</div>
       </div>`;
     }).join("");
 }
@@ -264,11 +274,22 @@ function valueCell(l){
     <small>${save} · walk away ${fmt(l.walk_away)}</small>
     <small class="src">${l.price_url?`<a href="${esc(l.price_url)}" target="_blank" rel="noopener" style="color:inherit">`:""}${SRC_TXT[l.price_source]||esc(l.price_source)}${l.price_kind==="offer"?" HK shop price":l.price_kind==="avg"?" average":""}${l.price_url?"</a>":""}${l.price_conf&&l.price_conf!=="manual"?" · "+l.price_conf:""}</small>`;
 }
+function starClass(id){ const w=shared.get(id); return (w && w.length && !w.includes(me())) ? " other" : ""; }
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 
 $("list").addEventListener("click",e=>{
   const b=e.target.closest(".star"); if(!b) return;
-  const id=+b.dataset.id; stars.has(id)?stars.delete(id):stars.add(id);
+  const id=+b.dataset.id;
+  if (db){
+    if (!$("me").value.trim()){ $("sync").textContent="Type your name first, so friends see who starred."; $("me").focus(); return; }
+    const who=(shared.get(id)||[]).slice(), i=who.indexOf(me());
+    i>=0 ? who.splice(i,1) : who.push(me());
+    const ref=db.collection("stars").doc(String(id));
+    (who.length ? ref.set({lot_id:id, by:who, at:Date.now()}) : ref.delete())
+      .catch(()=>{$("sync").textContent="Star not saved. Ask the page owner for edit access.";});
+    shared.set(id, who); applyShared(); render(); return;
+  }
+  stars.has(id)?stars.delete(id):stars.add(id);
   store.set("wc-stars-187",[...stars]); b.setAttribute("aria-pressed",stars.has(id));
   $("count").textContent=$("count").textContent.replace(/\d+ starred/, stars.size+" starred");
 });
@@ -283,6 +304,17 @@ $("reset").onclick=()=>{["q","region","producer","vmin","vmax","pmax","size","ki
 
 setPair("vLot","vBtl",st.view==="lot"); setPair("pOn","pOff",st.prem);
 when(); setInterval(when,60000);
+function applyShared(){ stars = new Set([...shared].filter(([k,v])=>v.length).map(([k])=>k)); }
+if (window.claude && claude.use) claude.use("db").then(d=>{
+  if (!d){ $("sync").textContent="Stars: this browser only"; return; }
+  db=d; $("sync").textContent="Stars: connecting…";
+  const t=setTimeout(()=>{$("sync").textContent="Stars: slow connection";},10000);
+  db.collection("stars").onSnapshot(snap=>{
+    clearTimeout(t);
+    const m=new Map(); snap.docs.forEach(x=>{const v=x.data(); if(Array.isArray(v.by)) m.set(+v.lot_id, v.by.map(String));});
+    shared=m; applyShared(); $("sync").textContent="Stars: shared ✓"; if (LOTS.length) render();
+  }, ()=>{clearTimeout(t); $("sync").textContent="Stars: could not load shared stars";});
+}).catch(()=>{});
 fetch("view.json").then(r=>r.json()).then(d=>{LOTS=d.lots; buildChips(); render();})
   .catch(()=>{$("count").textContent="Could not load view.json. Run pipeline/value.py, then open this page through a web server, not as a file.";});
 })();
