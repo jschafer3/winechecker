@@ -67,6 +67,7 @@ main{max-width:1180px;margin:0 auto;padding-block:14px 60px;display:flex;flex-di
 .star{font-size:1.25rem;background:none;border:0;cursor:pointer;color:var(--line);line-height:1;padding:4px}
 .star[aria-pressed="true"]{color:var(--accent)}
 .star.other{color:var(--warn)}
+.tcell{display:flex;gap:10px;align-items:flex-start}.tx{min-width:0;flex:1}.th{width:45px;height:60px;object-fit:cover;border-radius:4px;background:var(--line);display:block;flex:none}
 .who{display:block;font-size:.7rem;color:var(--muted);font-family:var(--f-body);text-align:center;max-width:7em}
 .empty{padding:40px 16px;text-align:center;color:var(--muted)}
 .note{font-size:.8rem;color:var(--muted)}
@@ -131,7 +132,7 @@ main{max-width:1180px;margin:0 auto;padding-block:14px 60px;display:flex;flex-di
     </div>
   </div>
   <div class="list" id="list"></div>
-  <p class="note">Prices are the Madison estimate range. "Per bottle" for mixed sizes means per 750 ml equivalent. Market value = market price per 750 ml × bottles. Badge: under / at / over market by more than 10% after the 22.5% premium. Walk-away = highest hammer bid that still costs no more than market value. "No market price yet" lots show the Madison estimate only. Stars are shared: all friends see each star and who set it. Type your name first.</p>
+  <p class="note">Prices are the Madison estimate range. "Per bottle" for mixed sizes means per 750 ml equivalent. Market value = market price per 750 ml × bottles. Badge: under / at / over market by more than 10% after the 22.5% premium. Walk-away = highest hammer bid that still costs no more than market value. "No market price yet" lots show the Madison estimate only. Market price = Vivino median shop price in Hong Kong for that vintage (retail, so it is usually above auction prices). Compare the gap % between lots. Photos from Madison. Stars are shared: all friends see each star and who set it. Type your name first.</p>
 </main>
 
 <script>
@@ -251,8 +252,8 @@ function render(){
       const per = (st.view==="btl" && !(l.bottles && l.parts.length===1)) ? "per 750 ml eq." : pre;
       return `<div class="row">
         <div class="lotno">${l.lot_no}</div>
-        <div class="tcell"><div class="ttl"><a href="${l.url}" target="_blank" rel="noopener">${esc(l.title)}</a></div>
-          <div class="meta"><span>${esc(l.qty_text.replace(/\s*\(.*\)/,""))}</span>${l.region?`<span>${esc(l.region)}</span>`:""}${tags}</div></div>
+        <div class="tcell"><a class="thl" href="${l.url}" target="_blank" rel="noopener" tabindex="-1"><img class="th" src="thumbs/${l.lot_id}.jpg" loading="lazy" alt="" width="45" height="60"></a><div class="tx"><div class="ttl"><a href="${l.url}" target="_blank" rel="noopener">${esc(l.title)}</a></div>
+          <div class="meta"><span>${esc(l.qty_text.replace(/\s*\(.*\)/,""))}</span>${l.region?`<span>${esc(l.region)}</span>`:""}${tags}</div></div></div>
         <div class="money">${fmt(price(l,"low"))}<small>${l.current?"current bid":"low est."} · ${per}</small></div>
         <div class="money">${valueCell(l)}</div>
         <div class="sc"><button class="star${starClass(l.lot_id)}" type="button" aria-label="Star lot ${l.lot_no}" aria-pressed="${stars.has(l.lot_id)}" data-id="${l.lot_id}">★</button>${shared.get(l.lot_id)?.length?`<span class="who">${esc(shared.get(l.lot_id).join(", "))}</span>`:""}</div>
@@ -277,6 +278,7 @@ function valueCell(l){
 function starClass(id){ const w=shared.get(id); return (w && w.length && !w.includes(me())) ? " other" : ""; }
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 
+$("list").addEventListener("error",e=>{ if(e.target.classList&&e.target.classList.contains("th")) e.target.style.visibility="hidden"; },true);
 $("list").addEventListener("click",e=>{
   const b=e.target.closest(".star"); if(!b) return;
   const id=+b.dataset.id;
